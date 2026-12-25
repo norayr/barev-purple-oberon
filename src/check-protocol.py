@@ -35,7 +35,7 @@ def check(value, text):
 for module in ["BarevAddress", "BarevStanzas", "BarevAvatar", "BarevStream", "TestBarev",
                "BarevFiles", "BarevFileStanzas", "BarevSocks", "BarevSHA1", "BarevNetwork", "TestNetwork", "BarevIO",
                "BarevMarkup", "TestMarkup", "BarevImages", "TestImages", "BarevPictures", "TestPictures", "BarevIdentity",
-               "BarevAuth", "BarevTLS"]:
+                "BarevAuth", "BarevTLS", "BarevContactQR", "TestContactQR"]:
     text = (Path(__file__).resolve().parent / (module+".Mod")).read_text()
     text = re.sub(r"\(\*.*?\*\)", "", text, flags=re.S)
     imports = re.search(r"\bIMPORT\s+(.*?);", text, re.S).group(1)
@@ -383,7 +383,9 @@ def file_checks():
 
 def address_checks():
     from buddy_tests import run as buddy_checks
+    from contact_qr_tests import run as qr_checks
     buddy_checks(Host, check)
+    qr_checks(Host, check)
     for peer in ("bob@ai-i.barev.v6.alt", "bob@AI-I.BAREV.V6.ALT.",
                  "bob@aiaaaaaaaaaaaaaaaaaaaaaaai.barev.v6.alt"):
         with Host(peer=peer) as host:

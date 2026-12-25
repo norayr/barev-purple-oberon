@@ -138,6 +138,8 @@ static void close_file_request(PurpleRequestType type, void *handle)
 }
 static int info_handle;
 static int message_handle;
+static GList *qr_images;
+static gboolean info_return_null;
 
 static void *show_message(PurpleNotifyMsgType type, const char *title, const char *primary, const char *secondary)
 {
@@ -166,19 +168,23 @@ static void *show_info(PurpleConnection *gc, const char *who, PurpleNotifyUserIn
         const char *value = purple_notify_user_info_entry_get_value(entry->data);
         char *encoded = g_base64_encode((const guchar *)(value ? value : ""), value ? strlen(value) : 0);
         printf("INFO %s %s\n", label ? label : "-", encoded); g_free(encoded);
-        if (label && !strcmp(label, "Avatar") && value) {
+        if (label && (!strcmp(label, "Avatar") || !strcmp(label, "Contact QR code")) && value) {
             int id = 0;
             if (sscanf(value, "<img id=\"%d\"", &id) == 1) {
                 PurpleStoredImage *image = purple_imgstore_find_by_id(id);
                 if (image) {
                     char *data = g_base64_encode(purple_imgstore_get_data(image), purple_imgstore_get_size(image));
-                    printf("INFO-IMAGE %s\n", data); g_free(data);
+                    if (!strcmp(label, "Contact QR code")) {
+                        qr_images = g_list_prepend(qr_images, GINT_TO_POINTER(id));
+                        printf("QR-ID %d\nQR-IMAGE %s\n", id, data);
+                    } else printf("INFO-IMAGE %s\n", data);
+                    g_free(data);
                 }
             }
         }
     }
     puts("INFO-END");
-    return &info_handle;
+    return info_return_null ? NULL : &info_handle;
 }
 static void close_info(PurpleNotifyType type, void *handle)
 { (void)type; (void)handle; }
@@ -536,6 +542,15 @@ static gboolean command(gint fd, GIOCondition condition, gpointer data)
     else if (!strcmp(line, "close-info\n")) {
         purple_notify_close(PURPLE_NOTIFY_USERINFO, &info_handle); puts("INFO-CLOSED");
     }
+    else if (!strcmp(line, "qr-images\n")) {
+        GList *item; unsigned count = 0;
+        for (item = qr_images; item; item = item->next)
+            if (purple_imgstore_find_by_id(GPOINTER_TO_INT(item->data))) ++count;
+        printf("QR-IMAGES %u\n", count);
+    }
+    else if (g_str_has_prefix(line, "info-result ")) {
+        info_return_null = !strcmp(line+12, "null\n"); puts("INFO-RESULT-SET");
+    }
     else if (!strcmp(line, "image-send-file\n") || !strcmp(line, "image-send-conversation\n")) {
         char *path = g_build_filename(purple_user_dir(), "image-input.png", NULL), *bytes = NULL;
         gsize size = 0;
@@ -810,6 +825,7 @@ int main(int argc, char **argv)
     purple_signals_disconnect_by_handle(&signal_handle);
     if (last_file) { purple_xfer_unref(last_file); last_file = NULL; }
     purple_core_quit();
+    g_list_free(qr_images);
     g_free(buddy_name);
     account = NULL; buddy = NULL; api = NULL;
     g_main_loop_unref(loop);

@@ -43,6 +43,7 @@
 #include "BarevIO.h"
 #include "BarevImages.h"
 #include "BarevPictures.h"
+#include "BarevContactQR.h"
 #include "BarevIdentity.h"
 #include "BarevPeerPins.h"
 #include "BarevTLS.h"
@@ -68,7 +69,7 @@ _Static_assert(BarevStream_securityDisconnected == BAREV_SECURITY_DISCONNECTED &
 #define CONTACTS BarevNetwork_maxContacts
 #define CONNECTIONS BarevNetwork_maxSockets
 #define DEFAULT_PORT BarevNetwork_defaultPort
-#define BAREV_VERSION "0.6.1"
+#define BAREV_VERSION "0.6.2"
 
 typedef struct Account Account;
 typedef struct Pipe Pipe;
@@ -148,7 +149,7 @@ static gboolean dbus_accounts(void *owner, BarevDBusAddAccount add, void *sink)
     }
     return TRUE;
 }
-void BarevPlugin_Initialize(void) { BarevIO__init(); BarevStream__init(); BarevPictures__init(); BarevIdentity__init(); BarevPeerPins__init(); BarevTLS__init(); BarevPublishAccounts__init(); }
+void BarevPlugin_Initialize(void) { BarevIO__init(); BarevStream__init(); BarevPictures__init(); BarevContactQR__init(); BarevIdentity__init(); BarevPeerPins__init(); BarevTLS__init(); BarevPublishAccounts__init(); }
 static gboolean protocol_idle(void) { return accounts == NULL && pipe_count == 0 && BarevTransfers_Idle() && BarevIO_Idle() && BarevTLS_Idle(); }
 gboolean BarevPlugin_Idle(void) { return protocol_idle() && !publishing_timer && BarevPublishAccounts_Idle() && BarevDBus_Idle(); }
 void BarevPlugin_Shutdown(void)
@@ -1654,7 +1655,8 @@ static void my_address(PurplePluginAction *action)
     Account *account = purple_connection_get_protocol_data(gc);
     PurpleNotifyUserInfo *info;
     char *jid;
-    CHAR identifier[65], fingerprint[72];
+    CHAR identifier[65], fingerprint[72], payload[1025];
+    int qr_id = 0;
     HostFrame frame;
     if (!account || account->closing) return;
     jid = g_strdup_printf("%s@%s", purple_account_get_username(account->purple), account->address);
@@ -1666,11 +1668,32 @@ static void my_address(PurplePluginAction *action)
             BarevIdentity_FingerprintOf(&account->identity, BarevIdentity_Key__typ, fingerprint, sizeof(fingerprint))) {
             purple_notify_user_info_add_pair_plaintext(info, "Ed25519 public key", (char *)identifier);
             purple_notify_user_info_add_pair_plaintext(info, "Identity fingerprint", (char *)fingerprint);
+            if (BarevContactQR_Payload((CHAR *)jid, strlen(jid)+1, account->port,
+                    identifier, sizeof(identifier), payload, sizeof(payload))) {
+                Files_Bytes bytes = NULL;
+                INT32 size = 0;
+                purple_notify_user_info_add_pair_plaintext(info, "Contact URI", (char *)payload);
+                if (BarevContactQR_Render(payload, sizeof(payload), &bytes, &size) &&
+                        bytes && size > 0) {
+                    guchar *copy = g_malloc(size);
+                    memcpy(copy, bytes->data, size);
+                    qr_id = purple_imgstore_add_with_id(copy, size, "barev-contact.png");
+                    if (qr_id <= 0) { g_free(copy); qr_id = 0; }
+                }
+            }
+            if (qr_id > 0) {
+                char *markup = g_strdup_printf("<img id=\"%d\" alt=\"Barev contact QR code\"/>", qr_id);
+                purple_notify_user_info_add_pair(info, "Contact QR code", markup);
+                g_free(markup);
+            } else {
+                purple_notify_user_info_add_pair_plaintext(info, "Contact QR code",
+                    "QR code unavailable. Share the address, listening port and public key separately.");
+            }
             purple_notify_user_info_add_pair_plaintext(info, "Chat authentication", "New connections to pinned contacts require mutual TLS 1.3 and SASL EXTERNAL.");
         }
         leave(&frame);
     }
-    purple_notify_userinfo(gc, jid, info, NULL, NULL);
+    purple_notify_userinfo(gc, jid, info, close_user_info, GINT_TO_POINTER(qr_id));
     purple_notify_user_info_destroy(info);
     g_free(jid);
 }

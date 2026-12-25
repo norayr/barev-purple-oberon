@@ -29,8 +29,10 @@ protocol-runtime failures.
 
 The account action uses the IPv6 address selected for the current account.
 It also displays the account's persistent Ed25519 public key and fingerprint.
+The contact QR code and **Contact URI** include the numeric address, listening
+port and public key for sharing with Barev Pascal mobile.
 See [account identities](identity.md) for storage, backup and authentication status.
-If you use a nondefault listening port, also tell the recipient that port;
+If sharing only the encoded address, also tell the recipient a nondefault port;
 the encoded address contains only the IPv6 address. The default chat port
 remains 1337.
 

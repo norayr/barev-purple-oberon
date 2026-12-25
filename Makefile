@@ -70,7 +70,7 @@ install: plugin
 		$(INSTALL) -m 644 "$(ROOT)/logo/$$size/voc-barev.png" "$(DESTDIR)$(ICONDIR)/$$size/voc-barev.png" || exit; \
 	done
 
-test: identity-test peer-pins-test pin-ui-test security-ui-test feed-access-test post-test post-store-test post-atom-test post-snapshot-test post-files-test post-io-test post-async-test publishing-test publish-async-test publish-accounts-test $(BUILD)/libbarev-oberon.so $(BUILD)/libbarev-oberon-test.so $(BUILD)/TestHost
+test: contact-qr-test identity-test peer-pins-test pin-ui-test security-ui-test feed-access-test post-test post-store-test post-atom-test post-snapshot-test post-files-test post-io-test post-async-test publishing-test publish-async-test publish-accounts-test $(BUILD)/libbarev-oberon.so $(BUILD)/libbarev-oberon-test.so $(BUILD)/TestHost
 	$(PYTHON) "$(SOURCE)/check.py" "$(BUILD)"
 
 ifeq ($(DBUS),1)
@@ -146,6 +146,17 @@ $(BUILD)/TestIdentity: $(SOURCE)/TestIdentity.Mod $(BUILD)/generated.stamp $(BUI
 .PHONY: identity-test
 identity-test: $(BUILD)/TestIdentity
 	$(PYTHON) "$(SOURCE)/check-identities.py" "$(BUILD)/TestIdentity"
+
+$(BUILD)/TestContactQR $(BUILD)/ContactQRFixture: $(BUILD)/%: $(SOURCE)/%.Mod $(BUILD)/generated.stamp
+	cd "$(GENERATED)" && OBERON="$(GENERATED);$(BUILD)/voc-symbols" "$(VOC_BINARY)" -O2 -sFSm "$<"
+	$(LINK) $(CFLAGS) $(OBERON_CFLAGS) $(LDFLAGS) $(NATIVE_FLAGS) $(INCLUDES) $(INCLUDEFLAG)"$(VOC_INCLUDE_DIR)" -o "$@" "$(GENERATED)/$*.c" "$(GENERATED)/BarevContactQR.o" "$(GENERATED)/BarevAddress.o" "$(VOC_ARCHIVE)" $(BACKEND_LIBS) -lm
+
+.PHONY: contact-qr-test contact-qr-interop
+contact-qr-test: $(BUILD)/TestContactQR
+	"$(BUILD)/TestContactQR"
+
+contact-qr-interop: $(BUILD)/ContactQRFixture
+	$(PYTHON) "$(SOURCE)/check-contact-qr.py" "$(BUILD)/ContactQRFixture" $(QR_TEST_FLAGS)
 
 $(BUILD)/TestTLS: $(SOURCE)/TestTLS.Mod $(BUILD)/generated.stamp $(BUILD)/identity-store.o
 	cd "$(GENERATED)" && OBERON="$(GENERATED);$(BUILD)/voc-symbols" "$(VOC_BINARY)" -O2 -sFSm "$(SOURCE)/TestTLS.Mod"

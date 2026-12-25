@@ -1,7 +1,7 @@
 # Testing the native-codec plugin
 
 The Oberon plugin uses an installed VOC with matching model-2 libraries,
-including `TLSEd25519`, `TLSEd25519Keys`, pinned Ed25519 TLS handshakes and
+including VOC 5.4.4's `QRCode`, `TLSEd25519`, `TLSEd25519Keys`, pinned Ed25519 TLS handshakes and
 `TLS13Live` readiness queries. Tests create disposable libpurple profiles and local IPv6 loopback
 peers. They do not install the plugin or connect to configured contacts.
 
@@ -22,6 +22,12 @@ the C build with the dialog fixes.
 Set `BUILD` to an empty directory for an isolated build, and use
 `CFLAGS='-O2 -g'` for an optimized build. `make image-test` runs the picture
 checks separately.
+
+`make contact-qr-test protocol-address-test` checks the native contact URI and
+PNG rendering, actual listening ports, Unicode escaping and notification image
+lifetimes. `make contact-qr-interop` compares complete QR matrices with the
+Python `qrcode` and Pillow packages. With Python `zxing-cpp`, add
+`QR_TEST_FLAGS=--decode` to scan the generated images in both orientations.
 
 For version 0.5.9, `make protocol-address-test` passes 306 address and Add Buddy
 checks with GCC debug/optimized builds and Clang ASan/UBSan. These include

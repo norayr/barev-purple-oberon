@@ -26,6 +26,10 @@ for module, entry in (("Files", "NewMemory"), ("PNG0", "DecodeBytes"),
     path = headers / (module + ".h")
     if not path.is_file() or module + "_" + entry not in path.read_text():
         raise SystemExit("VOC 4.0.6 or newer is required, including its memory-file and native picture-codec libraries")
+for entry in ("EncodeBytes", "IsDark"):
+    path = headers / "QRCode.h"
+    if not path.is_file() or "QRCode_" + entry not in path.read_text():
+        raise SystemExit("VOC 5.4.4 or newer is required, including its native QRCode library")
 for module, entry in (("TLSEd25519", "PublicKey"), ("TLSEd25519Keys", "Generate")):
     path = headers / (module + ".h")
     if not path.is_file() or module + "_" + entry not in path.read_text():
@@ -85,6 +89,7 @@ visit("BarevBridge")
 visit("BarevStream")
 visit("BarevIO")
 visit("BarevPictures")
+visit("BarevContactQR")
 visit("BarevIdentity")
 visit("BarevPeerPins")
 visit("BarevTLS")

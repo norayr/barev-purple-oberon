@@ -1,5 +1,29 @@
 # Version changes
 
+## 0.6.2 — 2026-12-25
+
+- Adding a contact QR code and copyable contact URI to **My Barev address**.
+  The versioned `barev://contact/v1/` payload contains the canonical numeric
+  address, actual listening port and persistent Ed25519 public key, and is
+  accepted by Barev Pascal mobile.
+- Encoding the URI, QR symbol and PNG entirely in Oberon using VOC's native
+  libraries, with medium error correction and an opaque four-module quiet zone.
+- Retaining QR images until their notification closes, including repeated
+  dialogs, unavailable frontends and account shutdown.
+- Recognizing both `-iquote` and `-I` in installed-toolchain discovery.
+
+Build with VOC 5.4.4 or newer and matching model-2 network libraries. Displaying
+a QR code preserves identities, pins and manual contact authorization. Verify
+fingerprints through a trusted channel before approving a peer-key pin.
+See [contact QR sharing](identity.md#sharing-a-contact-qr-code).
+
+Linux optimized builds pass native URI/PNG checks, independent QR matrix and
+scanner checks, and headless notification-lifetime regressions with installed
+VOC 5.4.4. The QR paths also pass Clang ASan/UBSan checks. Native Windows, BSD
+and polpo validation remain outstanding.
+Existing chat, authentication, publishing and C/Oberon image-interoperability
+regressions also pass.
+
 ## 0.6.1 — 2026-11-25
 
 ### Chat fixes and troubleshooting

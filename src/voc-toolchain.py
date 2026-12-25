@@ -41,7 +41,7 @@ def options(flag):
     return values
 
 
-includes = [Path(path).resolve() for path in options("-I")]
+includes = [Path(path).resolve() for flag in ("-iquote", "-I") for path in options(flag)]
 headers = next((path for path in includes if (path / "SYSTEM.h").is_file() and (path / "Heap.h").is_file()), None)
 archives = [Path(path) / ("lib"+library+".a") for library in options("-l") if library.endswith("-O2")
             for path in options("-L")]
