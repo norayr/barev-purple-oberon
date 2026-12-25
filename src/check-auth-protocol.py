@@ -196,6 +196,7 @@ with tempfile.TemporaryDirectory(prefix="barev-auth-protocol-") as temporary:
             if mode == "native":
                 host = Host([str(tool/"ProtocolHost"), str(tool/"libvoc-barev-test.so"), str(profile), "9", "test"], profile, extra_env=extra_env)
                 wire = Wire(socket.create_connection(("::1", host.port), timeout=10))
+                peer_port = wire.socket.getsockname()[1]
             else:
                 local, remote = socket.socketpair()
                 try: host = Host([str(tool[0]), str(profile), str(tool[1]), str(local.fileno())], profile, (local.fileno(),), extra_env)
@@ -245,7 +246,13 @@ with tempfile.TemporaryDirectory(prefix="barev-auth-protocol-") as temporary:
                 if case == "wrong-pin":
                     try: data = wire.socket.recv(16384)
                     except OSError: data = b""
-                    assert not data; assert host.state()[0] == 0; checks += 1; continue
+                    assert not data; assert host.state()[0] == 0
+                    if mode == "native":
+                        prefix = f"DEBUG TLS authentication failed for incoming peer [200::2]:{peer_port} (account=alice): "
+                        assert any(event.startswith(prefix) and "the client does not match the pinned Ed25519 identity" in event
+                                   for event in host.events), host.events
+                        checks += 1
+                    checks += 1; continue
                 wire.send(opening("other@200::2" if case == "changed-tls-header" else "bob@200::2"))
                 if case == "changed-tls-header":
                     wire.closed(); checks += 1; continue
@@ -314,7 +321,14 @@ with tempfile.TemporaryDirectory(prefix="barev-auth-protocol-") as temporary:
                     try: context.wrap_socket(wire.socket, server_side=True)
                     except OSError: pass
                     else: raise AssertionError("client accepted a mismatched server pin")
-                    assert host.state()[0] == 0; checks += 1; continue
+                    assert host.state()[0] == 0
+                    if mode == "native":
+                        prefix = (f"DEBUG TLS authentication failed for outgoing peer [200::2]:{listener.getsockname()[1]}"
+                                  " contact=bob@200::2 (account=alice): ")
+                        assert any(event.startswith(prefix) and "the server does not match the pinned Ed25519 identity" in event
+                                   for event in host.events), host.events
+                        checks += 1
+                    checks += 1; continue
                 wire.socket = context.wrap_socket(wire.socket, server_side=True)
                 wire.header(); wire.send(opening())
                 wire.send(f"<stream:features><mechanisms xmlns='{SASL}'><mechanism>{'PLAIN' if case == 'wrong-mechanisms' else 'EXTERNAL'}</mechanism></mechanisms></stream:features>")

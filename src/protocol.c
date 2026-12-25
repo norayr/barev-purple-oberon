@@ -69,7 +69,7 @@ _Static_assert(BarevStream_securityDisconnected == BAREV_SECURITY_DISCONNECTED &
 #define CONTACTS BarevNetwork_maxContacts
 #define CONNECTIONS BarevNetwork_maxSockets
 #define DEFAULT_PORT BarevNetwork_defaultPort
-#define BAREV_VERSION "0.6.2"
+#define BAREV_VERSION "0.6.3"
 
 typedef struct Account Account;
 typedef struct Pipe Pipe;
@@ -112,6 +112,7 @@ struct Pipe {
     guint read_watch, write_watch;
     gboolean connecting, incoming;
     char remote[INET6_ADDRSTRLEN];
+    int32_t remote_port;
 };
 
 static GList *accounts;
@@ -428,6 +429,8 @@ static gboolean endpoints(Pipe *pipe, char *peer, char *local)
     INT32 local_port, peer_port;
     if (!BarevIO_Local(pipe->fd, local_ip, sizeof(local_ip), &local_scope, &local_port) ||
         !BarevIO_Peer(pipe->fd, peer_ip, sizeof(peer_ip), &peer_scope, &peer_port)) return FALSE;
+    /* TLS takes ownership of the socket and can close it before reporting failure. */
+    pipe->remote_port = peer_port;
 #ifdef BAREV_PROTOCOL_TEST
     if (*fixture_local && !memcmp(peer_ip, &in6addr_loopback, 16) && !memcmp(local_ip, &in6addr_loopback, 16)) {
         if (!BarevAddress_ParseIP((CHAR *)fixture_peer, strlen(fixture_peer)+1, peer_ip) ||
@@ -624,6 +627,16 @@ static void reconcile(Account *account)
 
 static void io_ready(gpointer data, gint fd, PurpleInputCondition condition);
 
+static void tls_failure(Pipe *pipe, const char *phase, const CHAR *error)
+{
+    purple_debug_warning("voc-barev", "TLS %s failed for %s peer [%s]:%d%s%s (account=%s): %s\n",
+        phase, pipe->incoming ? "incoming" : "outgoing",
+        *pipe->remote ? pipe->remote : "unknown", pipe->remote_port,
+        pipe->expected && pipe->expected->jid ? " contact=" : "",
+        pipe->expected && pipe->expected->jid ? pipe->expected->jid : "",
+        purple_account_get_username(pipe->account->purple), (const char *)error);
+}
+
 static gboolean tls_progress(Pipe *pipe)
 {
     CHAR pin[32], error[128];
@@ -635,7 +648,7 @@ static gboolean tls_progress(Pipe *pipe)
             &pipe->account->identity, BarevIdentity_Key__typ, pin, sizeof(pin), 32);
         if (!pipe->tls) {
             BarevTLS_Error(0, error, sizeof(error));
-            purple_debug_warning("voc-barev", "TLS initialization failed: %s\n", (char *)error);
+            tls_failure(pipe, "initialization", error);
             pipe->fd = -1; return FALSE;
         }
     }
@@ -643,7 +656,7 @@ static gboolean tls_progress(Pipe *pipe)
     result = BarevTLS_Poll(pipe->tls);
     if (result < 0) {
         BarevTLS_Error(pipe->tls, error, sizeof(error));
-        purple_debug_warning("voc-barev", "TLS authentication failed: %s\n", (char *)error);
+        tls_failure(pipe, "authentication", error);
         return FALSE;
     }
     return result == 0 || BarevStream_Secured(pipe->handle, TRUE);

@@ -1,5 +1,17 @@
 # Version changes
 
+## 0.6.3 — 2026-12-25
+
+- Including the remote numeric IPv6 address and TCP port, connection direction,
+  local account and outgoing contact in TLS initialization and authentication
+  failure warnings.
+- Retaining endpoint details when TLS closes a rejected connection, so pin
+  mismatch warnings identify the peer.
+
+Linux optimized builds and 24 authenticated-stream scenarios pass, including
+incoming and outgoing pin-mismatch diagnostics. Peer-key verification and
+fail-closed authentication remain unchanged.
+
 ## 0.6.2 — 2026-12-25
 
 - Adding a contact QR code and copyable contact URI to **My Barev address**.

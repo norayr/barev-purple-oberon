@@ -85,6 +85,13 @@ and SASL stream restarts. Presence, messages and other application stanzas wait
 until authentication completes. A key mismatch, malformed pin, missing TLS or
 failed SASL exchange closes the connection without a plaintext retry.
 
+TLS initialization and authentication failures appear in Pidgin's **Help →
+Debug Window** under `voc-barev`. Each warning includes the remote numeric IPv6
+address and TCP port as `[IPv6]:port`, the incoming/outgoing direction, the local
+account and, for outgoing connections, the contact address. The original TLS
+error follows these fields. A pinned-identity mismatch rejects the connection;
+verify the peer's key through a trusted channel before approving a replacement.
+
 Contacts without a saved pin retain legacy transport without identity
 authentication. Pin both sides and reconnect to require authenticated chats.
 TLS protects the XML chat stream; separate file-transfer data connections use
